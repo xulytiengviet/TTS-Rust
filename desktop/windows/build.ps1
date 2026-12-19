@@ -66,13 +66,17 @@ try { $icon.Save($stream) } finally { $stream.Dispose();$icon.Dispose();[IconHan
 
 $csc = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 if (!(Test-Path $csc)) { throw '.NET Framework compiler missing' }
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /codepage:65001 "/out:$stage/TTS-Rust.exe" "/win32icon:$dist/studio.ico" /win32manifest:desktop/windows/app.manifest /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll desktop/windows/Studio.cs
+$launcherSource = (Resolve-Path 'desktop\windows\Studio.cs').ProviderPath
+$launcherManifest = (Resolve-Path 'desktop\windows\app.manifest').ProviderPath
+$launcherExe = Join-Path $stage 'TTS-Rust.exe'
+$launcherIcon = Join-Path $dist 'studio.ico'
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /codepage:65001 "/out:$launcherExe" "/win32icon:$launcherIcon" "/win32manifest:$launcherManifest" /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll $launcherSource
 if ($LASTEXITCODE) { throw 'C# build failed' }
 if ((Get-Item "$stage/TTS-Rust.exe").Length -gt 200000) { throw 'Launcher exceeds 200 KB budget' }
 foreach ($test in @('--self-test','--headless-smoke')) {
     $p=Start-Process "$stage/TTS-Rust.exe" -ArgumentList $test -PassThru
     if (!$p.WaitForExit(30000)) { $p.Kill(); throw "Dashboard test timed out: $test" }
-    if ($p.ExitCode -ne 0) { throw "Dashboard test failed: $test / $($p.ExitCode)" }
+    if ($p.ExitCode -ne 0) { if (Test-Path "$stage/studio.log") { Get-Content "$stage/studio.log" }; throw "Dashboard test failed: $test / $($p.ExitCode)" }
 }
 & "$stage/vieneu.exe" --help
 if ($LASTEXITCODE) { throw 'Rust smoke failed' }
@@ -106,7 +110,8 @@ try {
     if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not installed' }
     $setup = Join-Path $dist 'TTS-Rust-Studio-Setup-x64.exe'
     function Build-Installer {
-        & $iscc desktop/windows/setup.iss
+        $setupScript = (Resolve-Path 'desktop\windows\setup.iss').ProviderPath
+        & $iscc $setupScript
         if ($LASTEXITCODE) { throw 'Installer build failed' }
         Sign-Artifact $setup
     }
@@ -133,7 +138,7 @@ $p = Start-Process "$smokeDir/TTS-Rust.exe" -ArgumentList '--self-test' -Wait -P
 if ($p.ExitCode -ne 0) { throw 'Installed self-test failed' }
 $p = Start-Process "$smokeDir/TTS-Rust.exe" -ArgumentList '--headless-smoke' -PassThru
 if (!$p.WaitForExit(30000)) { $p.Kill(); throw 'Installed UI smoke timed out' }
-if ($p.ExitCode -ne 0) { throw 'Installed UI smoke failed' }
+if ($p.ExitCode -ne 0) { if (Test-Path "$smokeDir/studio.log") { Get-Content "$smokeDir/studio.log" }; throw 'Installed UI smoke failed' }
 $uninstall = Get-ChildItem $smokeDir -Filter 'unins*.exe' | Select-Object -First 1
 if (!$uninstall) {throw 'Uninstaller missing'}
 Remove-Item "$smokeDir/studio.log", "$smokeDir/studio-session.url" -Force -ErrorAction SilentlyContinue
@@ -165,4 +170,5 @@ $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
     weights_included=$false
     model_inference_test='Pending real CPU synthesis and clone test'
 } | ConvertTo-Json -Depth 4 | Set-Content "$dist/build-report.json" -Encoding utf8
-Write-Host "Installer complete: $setup"
+Write-Host "Installer complete: $setup ($((Get-Item $setup).Length) bytes; runtime bundled=$runtimeBundled)"
+if ($env:GITHUB_STEP_SUMMARY) { Get-Content "$dist/build-report.json" | Add-Content $env:GITHUB_STEP_SUMMARY }
