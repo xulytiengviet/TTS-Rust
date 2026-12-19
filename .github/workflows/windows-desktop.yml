@@ -1,0 +1,79 @@
+name: Windows Desktop Studio
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/windows/**'
+      - '.github/workflows/windows-desktop.yml'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'assets/voices_v3_turbo.json'
+  workflow_dispatch:
+    inputs:
+      model_smoke:
+        description: 'Test real CPU inference (downloads official weights)'
+        type: boolean
+        default: true
+      publish_preview:
+        description: 'Publish a GitHub prerelease if all checks pass'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.7.0 --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+      - name: Build, verify, and package
+        shell: pwsh
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+        run: ./desktop/windows/build.ps1
+      - name: Real CPU model smoke
+        if: github.event_name == 'push' || inputs.model_smoke
+        shell: pwsh
+        run: |
+          $p = Start-Process 'dist/stage/TTS-Rust.exe' -ArgumentList '--model-smoke' -PassThru
+          if (!$p.WaitForExit(2400000)) { $p.Kill(); throw 'Real inference test timed out' }
+          if (Test-Path 'dist/stage/model-smoke.log') { Get-Content 'dist/stage/model-smoke.log' }
+          if ($p.ExitCode -ne 0) { throw "Real inference test failed: $($p.ExitCode)" }
+          Copy-Item dist/stage/model-smoke.wav dist/model-smoke.wav
+          $report = Get-Content dist/build-report.json -Raw | ConvertFrom-Json
+          $report.model_inference_test = 'PASS: official Base model, CPU Rust worker, verified mono PCM 48 kHz WAV'
+          $report | ConvertTo-Json -Depth 4 | Set-Content dist/build-report.json -Encoding utf8
+      - name: Upload verified build
+        uses: actions/upload-artifact@v4
+        with:
+          name: TTS-Rust-Studio-windows-x64
+          path: |
+            dist/TTS-Rust-Studio-Setup-x64.exe
+            dist/SHA256SUMS.txt
+            dist/build-report.json
+            dist/model-smoke.wav
+          if-no-files-found: error
+      - name: Publish desktop preview
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (inputs.model_smoke && inputs.publish_preview))
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "desktop-preview-$env:GITHUB_RUN_NUMBER"
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "TTS-Rust Studio 0.1.0 - Windows x64 preview ($env:GITHUB_RUN_NUMBER)" --notes 'One installer, native Windows dashboard, official VieNeu v3 Turbo CPU model download on first use. Consult build-report.json for signing, antivirus and test results; unsigned previews may trigger SmartScreen.' dist/TTS-Rust-Studio-Setup-x64.exe dist/SHA256SUMS.txt dist/build-report.json dist/model-smoke.wav
+          if ($LASTEXITCODE) { throw 'GitHub preview publication failed' }

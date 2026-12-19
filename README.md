@@ -1,5 +1,16 @@
 # VieNeu-TTS-Rust
 
+## TTS-Rust Studio — ứng dụng Windows
+
+**Dashboard tiếng Việt** trên Windows 10/11 x64: nhập văn bản, chọn 25 giọng, tạo/nhân bản giọng, nghe và lưu WAV 48 kHz. Cài bằng một EXE, mở bằng shortcut desktop. Trọng số Base và codec tải một lần ở lần dùng đầu tiên, sau đó xử lý offline. Không cần Python, FFmpeg, Electron hay API key.
+
+- [Hướng dẫn cài đặt, giới hạn và nghiệm thu](desktop/windows/README.md)
+- [Bản cài Windows Desktop Preview](https://github.com/xulytiengviet/TTS-Rust/releases) · [Windows Desktop CI](https://github.com/xulytiengviet/TTS-Rust/actions/workflows/windows-desktop.yml)
+
+Bản chưa có chữ ký Authenticode tin cậy có thể bị SmartScreen cảnh báo. Xem `build-report.json` và `SHA256SUMS.txt` của từng bản, không tắt phần mềm bảo mật.
+
+---
+
 [![CI](https://github.com/vuisme/VieNeu-TTS-Rust/actions/workflows/ci.yml/badge.svg)](https://github.com/vuisme/VieNeu-TTS-Rust/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/vuisme/VieNeu-TTS-Rust?color=f97316&label=Release)](https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-22d3ee.svg)](LICENSE)
