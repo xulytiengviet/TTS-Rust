@@ -1,39 +1,29 @@
-# TTS-Rust Studio 0.1.0 — Windows x64 Preview
+# TTS-Rust Studio Local 0.2.0 — Windows x64, dưới 11 MB
 
-Ứng dụng WinForms tiếng Việt cho VieNeu-TTS v3 Turbo (48 kHz). Giữ nguyên lõi Rust, SEA-G2P, ONNX CPU và các giọng dựng sẵn của dự án gốc. Đây là giao diện Desktop mới, không thay thế CLI/API.
+Một icon mở dashboard ngay trong Chrome/Edge hoặc trình duyệt mặc định đã cài. Không Electron, WebView2, Python, Node.js, .NET runtime đóng gói hay cloud TTS. Lõi VieNeu-TTS-Rust v3 Turbo, SEA-G2P và ONNX CPU chạy **trên máy tính**.
 
-## Dùng trên PC
+## Sử dụng
+1. Tải **TTS-Rust-Studio-Setup-x64.exe** ở [Releases](https://github.com/xulytiengviet/TTS-Rust/releases), cùng `SHA256SUMS.txt` và `build-report.json`.
+2. Cài đặt không cần admin. Mở icon **TTS-Rust Studio**. Trình duyệt tự mở dashboard, không cần nhập IP, API key hay cài server.
+3. Lần đầu nhấn **Tải mô hình** sau khi xác nhận: Base VieNeu v3 Turbo, MOSS codec 48 kHz, từ nguồn chính thức. ONNX CPU được tải nếu bộ cài Lite không chứa DLL. Cần Internet và vài GB trống cho lần đầu; sau đó tổng hợp/clone offline.
+4. Chọn một trong 25 giọng, nhập văn bản, tạo giọng, nghe và lưu WAV. Nhân bản từ WAV có quyền sử dụng, lưu/xóa hồ sơ cá nhân trên PC. Chọn **Thoát ứng dụng** để dừng server.
 
-1. Vào [Releases](https://github.com/xulytiengviet/TTS-Rust/releases) và mở bản **Desktop preview** mới nhất, tải đúng `TTS-Rust-Studio-Setup-x64.exe` cùng `SHA256SUMS.txt` và `build-report.json`. Nếu chưa có bản phát hành, xem [Windows Desktop Actions](https://github.com/xulytiengviet/TTS-Rust/actions/workflows/windows-desktop.yml).
-2. Kiểm tra SHA-256, chữ ký số (nếu có). Cài như ứng dụng Windows bình thường, không cần admin, không tắt Microsoft Defender hoặc SmartScreen.
-3. Mở icon **TTS-Rust Studio** trên Desktop. Dán văn bản hoặc mở TXT UTF-8, chọn giọng, bấm **Tạo giọng đọc**. Lần đầu xác nhận tải model Base và codec từ kho chính thức; dung lượng trọng số lớn, có thể trên 1 GB. Cần Internet và nên để trống vài GB. Sau lần đầu, chạy TTS offline. Không cần API key.
-4. Nghe, dừng, lưu WAV PCM mono 16-bit 48 kHz. Tối đa 6.000 ký tự/lượt, tự chia đoạn, ghép WAV; đoạn quá dài có thể cần nhiều thời gian. Tùy chọn nhân bản từ WAV có phép sử dụng; khuyến nghị mẫu sạch 3,5–5 giây.
+## Tối ưu dung lượng thật
+- Chặn phát hành nếu installer >= **11.000.000 byte** (11 MB thập phân, khoảng 10,49 MiB). Launcher C# dùng .NET Framework 4.x có sẵn trên Windows 10 22H2/11; giới hạn < 200 KB.
+- HTML/CSS/JS và SVG được nhúng vào lõi Rust, không tải CDN, không gói trình duyệt.
+- Build tối ưu upstream, LZMA2 (Inno Setup), chỉ runtime CPU và CRT app-local cần thiết. Thử bộ cài Full trước; nếu vẫn >= 11 MB, bỏ DLL ONNX từ bộ cài và tải chính thức ở lần đầu. Nếu vẫn quá kích thước, CI thất bại, không phát hành.
+- 11 MB chỉ là giới hạn **tệp tải xuống**, không phải dung lượng ứng dụng giải nén, runtime tải thêm, model hoặc RAM. Trọng số có thể lớn hơn 1 GB; không đánh đổi chất lượng bằng việc giả định lượng tử hóa mới.
+- Báo cáo ghi kích thước thực của installer, launcher, frontend, Rust engine, thư mục đã giải nén trước tải model, ONNX có đóng gói hay không, chữ ký, scan và kiểm thử CPU. Không tuyên bố đạt cap trước khi đo.
+- Worker giữ model ấm khi dùng liên tục, tự giải phóng RAM sau 20 giây không có yêu cầu. Server tự dừng sau khoảng 10 phút không có yêu cầu xác thực (trừ khi đang tải), hoặc nút Thoát. Browser đóng tab không tắt ngay Rust.
 
-## Thiết kế
+## Local và bảo mật
+- Bind **127.0.0.1** cổng ngẫu nhiên, không truy cập từ mạng LAN. Phiên ngẫu nhiên Bearer, kiểm tra Host/Origin, không CORS cross-origin, CSP và no-store. Token nằm trong fragment URL (không gửi trong HTTP query) và tệp URL phiên tạm trong thư mục cài của người dùng; tệp được xóa khi launcher thoát bình thường. Không chia sẻ URL phiên.
+- Text và WAV mẫu không gửi cloud. Chỉ tải model/runtime từ nguồn chính thức bằng HTTPS. Revision Base/codec lấy từ dự án gốc; manifest SHA256 cục bộ không phải chứng thư độc lập.
+- Không chỉnh Defender, không UPX, không chạy quyền admin. Có thể ký Authenticode nếu dự án cung cấp chứng thư tin cậy; chưa ký có thể bị SmartScreen cảnh báo. Không cam kết không bao giờ bị cảnh báo antivirus.
+- File `models/` và `voices/` nằm trong thư mục cài đặt người dùng, được giữ lại khi gỡ cài đặt; kiểm tra/chủ động xóa khi muốn giải phóng dung lượng hoặc xóa hồ sơ giọng. Log cục bộ `studio.log`. 
+- CLI `vieneu serve` gốc giữ nguyên hành vi; chế độ Studio là lệnh riêng. API phục vụ Studio dùng bearer token, không phải server công khai.
 
-- Windows 10 2004/22H2, Windows 11 x64; dùng .NET Framework 4.x có sẵn trên Windows (khuyến nghị 4.8/4.8.1), không gói Electron, WebView2, Node, Python, PyTorch, FFmpeg hoặc CUDA.
-- Một bộ cài EXE và một icon. Bên trong cài dashboard EXE, Rust binary, CPU ONNX Runtime, CRT app-local, catalog giọng và giấy phép. Không nhét trọng số AI vào EXE; không là ứng dụng single-binary.
-- Giao tiếp với Rust worker qua stdin/stdout JSON-lines, không mở cổng mạng, không thực thi shell. Worker thoát sau mỗi lượt để giải phóng RAM; đổi lại cần nạp lại model ở lượt kế tiếp.
-- Model Base + codec ở thư mục `models/` trong thư mục cài đặt, giữ lại khi gỡ cài đặt để khỏi tải lại. Tệp âm thanh tạm trong AppData và được dọn khi đóng bình thường; nếu tắt cưỡng bức có thể còn tệp tạm. Không gửi văn bản hay giọng mẫu lên cloud.
-- Bộ tải model dùng các revision đã ghim của upstream cho Base/codec; manifest SHA-256 là kiểm kê cục bộ, không phải chứng thực độc lập. Nếu model hỏng, thoát app, đổi tên thư mục models rồi tải lại.
+## CI và phát hành
+[Windows Local Browser Studio Actions](https://github.com/xulytiengviet/TTS-Rust/actions/workflows/windows-desktop.yml) chạy Rust unit tests (bao gồm auth/Host/Origin), launcher và HTTP smoke, cài/gỡ, giới hạn size, kiểm thử model thật (giọng có sẵn + nhân bản giọng từ mẫu tổng hợp thử nghiệm). Preview chỉ được xuất bản sau kiểm thử model. Cần tiếp tục kiểm tra trên PC Windows 10/11 thực tế, chất lượng nhiều giọng và chữ ký trước khi công nhận stable.
 
-## Mức nghiệm thu
-
-| Hạng mục | Yêu cầu |
-|---|---|
-| Dashboard | <= 1 MiB (chặn build vượt ngưỡng) |
-| Bộ cài | <= 60 MiB, không tính trọng số (chặn build vượt ngưỡng) |
-| Kiểm thử | Rust workspace tests, test chia đoạn/ghép WAV, khởi động UI, giao thức stdio, cài/gỡ tự động |
-| Suy luận thật | Luồng Windows Desktop mặc định chạy download + worker CPU + ghép WAV, kiểm tra định dạng/dung lượng |
-| Bảo mật | Không quyền admin, không UPX, không chỉnh antivirus, SHA256SUMS và build-report; scan Defender nếu runner hỗ trợ |
-| Chữ ký | Authenticode tùy chọn; bản chưa ký là preview, có thể có cảnh báo SmartScreen và không được quảng cáo là bảo đảm sạch 100% |
-
-Số liệu dung lượng/thời gian thực tế chỉ có khi CI chạy thành công. Cần kiểm thử thủ công trên PC Windows 10/11 sạch, nghe chất lượng các giọng, thử clone và kiểm tra phần mềm bảo mật trước khi đánh dấu bản ổn định.
-
-## Build / phát hành
-
-GitHub Actions Windows Desktop tự build khi thay đổi phần Desktop trên main. Workflow dispatch cho phép bật/tắt kiểm thử model (mặc định bật) và xuất bản preview. Tệp artifact chứa EXE, hash và báo cáo. Không phát hành preview nếu tắt kiểm thử model hoặc build lỗi.
-
-Có thể ký bằng chứng thư code-signing tin cậy: cấu hình secrets `WINDOWS_SIGN_PFX_BASE64`, `WINDOWS_SIGN_PFX_PASSWORD` nếu chứng thư cho phép PFX xuất được. Với chứng thư/hardware token không thể export, cần thay bước ký bằng dịch vụ ký phù hợp. Không dùng chứng thư tự ký làm chứng nhận công khai.
-
-Nguồn: [VieNeu-TTS-Rust](https://github.com/vuisme/VieNeu-TTS-Rust) và [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS). Giữ giấy phép Apache-2.0 của mã nguồn gốc cùng notices của các runtime phân phối; trọng số lấy trực tiếp từ nguồn công bố.
+Nguồn gốc: [VieNeu-TTS-Rust](https://github.com/vuisme/VieNeu-TTS-Rust) và [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS). Giữ bản quyền Apache-2.0 và notices runtime phân phối.

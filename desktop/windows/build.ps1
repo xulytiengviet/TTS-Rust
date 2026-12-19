@@ -1,4 +1,4 @@
-# Windows x64, Rust stable, VS C++ tools, Inno Setup 6.
+# Local-browser Studio, no embedded browser. Installer must be strictly below 11,000,000 bytes.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '../..')
 $dist = Join-Path (Get-Location).Path 'dist'
@@ -37,9 +37,9 @@ $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
 $vswhere = "$pf86/Microsoft Visual Studio/Installer/vswhere.exe"
 $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (!$vs) { throw 'Visual C++ redistributable directory not found' }
-$redist = Get-ChildItem "$vs/VC/Redist/MSVC" -Directory | Sort-Object { [version]$_.Name } -Descending | ForEach-Object { Get-ChildItem "$($_.FullName)/x64" -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue } | Select-Object -First 1
+$redist = Get-ChildItem "$vs/VC/Redist/MSVC" -Directory | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } | Sort-Object { [version]$_.Name } -Descending | ForEach-Object { Get-ChildItem "$($_.FullName)/x64" -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue } | Select-Object -First 1
 if (!$redist) { throw 'App-local VC++ CRT missing' }
-Copy-Item "$($redist.FullName)/*.dll" $stage
+Get-ChildItem $redist.FullName -File -Filter "*.dll" | Where-Object { $_.Name -match '^(msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vcruntime140(?:_1|_threads)?|concrt140)\.dll$' } | Copy-Item -Destination $stage
 
 # Original teal waveform icon stored in executable and installer.
 Add-Type -AssemblyName System.Drawing
@@ -66,10 +66,10 @@ try { $icon.Save($stream) } finally { $stream.Dispose();$icon.Dispose();[IconHan
 
 $csc = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 if (!(Test-Path $csc)) { throw '.NET Framework compiler missing' }
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /codepage:65001 "/out:$stage/TTS-Rust.exe" "/win32icon:$dist/studio.ico" /win32manifest:desktop/windows/app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll desktop/windows/Studio.cs
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /codepage:65001 "/out:$stage/TTS-Rust.exe" "/win32icon:$dist/studio.ico" /win32manifest:desktop/windows/app.manifest /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll desktop/windows/Studio.cs
 if ($LASTEXITCODE) { throw 'C# build failed' }
-if ((Get-Item "$stage/TTS-Rust.exe").Length -gt 1MB) { throw 'Dashboard exceeds 1 MiB budget' }
-foreach ($test in @('--self-test','--ui-smoke')) {
+if ((Get-Item "$stage/TTS-Rust.exe").Length -gt 200000) { throw 'Launcher exceeds 200 KB budget' }
+foreach ($test in @('--self-test','--headless-smoke')) {
     $p=Start-Process "$stage/TTS-Rust.exe" -ArgumentList $test -PassThru
     if (!$p.WaitForExit(30000)) { $p.Kill(); throw "Dashboard test timed out: $test" }
     if ($p.ExitCode -ne 0) { throw "Dashboard test failed: $test / $($p.ExitCode)" }
@@ -79,6 +79,7 @@ if ($LASTEXITCODE) { throw 'Rust smoke failed' }
 $reply = '{"id":"ci","action":"unload"}' | & "$stage/vieneu.exe" worker --home $stage --model base --cpu
 if ($LASTEXITCODE -or (($reply -join ' ') -notmatch '"event":"complete"')) { throw 'Worker stdio smoke failed' }
 
+Remove-Item "$stage/studio.log", "$stage/studio-session.url" -Force -ErrorAction SilentlyContinue
 # Optional Authenticode signing; real trusted publisher certificate required.
 $cert = $null
 function Sign-Artifact([string]$path) {
@@ -103,27 +104,39 @@ try {
     } else { Write-Warning 'Unsigned preview: Windows SmartScreen may warn. Do not disable security software.' }
     $iscc = "$pf86/Inno Setup 6/ISCC.exe"
     if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not installed' }
-    & $iscc desktop/windows/setup.iss
-    if ($LASTEXITCODE) { throw 'Installer build failed' }
     $setup = Join-Path $dist 'TTS-Rust-Studio-Setup-x64.exe'
-    Sign-Artifact $setup
+    function Build-Installer {
+        & $iscc desktop/windows/setup.iss
+        if ($LASTEXITCODE) { throw 'Installer build failed' }
+        Sign-Artifact $setup
+    }
+    $runtimeBundled = $true
+    Build-Installer
+    if ((Get-Item $setup).Length -ge 11000000) {
+        Write-Host 'Full setup reached size cap; switch to lite setup with one-time official ORT download.'
+        Get-ChildItem "$stage/runtime" -Filter 'onnxruntime*.dll' | Remove-Item -Force
+        $runtimeBundled = $false
+        Build-Installer
+    }
+    if ((Get-Item $setup).Length -ge 11000000) { throw 'Installer is not strictly below 11,000,000 bytes' }
 } finally {
     if ($cert) { Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue }
 }
-if ((Get-Item $setup).Length -gt 60MB) { throw 'Setup exceeds 60 MiB budget' }
+if ((Get-Item $setup).Length -ge 11000000) { throw 'Setup violates 11 MB decimal budget' }
 
 # Silent install/uninstall smoke test, run installed PE.
 $smokeDir = Join-Path $env:RUNNER_TEMP 'tts-rust-install-smoke'
 $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',('/DIR="{0}"' -f $smokeDir)) -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Install smoke failed: $($p.ExitCode)" }
-if (!(Test-Path "$smokeDir/runtime/onnxruntime.dll")) { throw 'Installed runtime missing' }
+if ($runtimeBundled -and !(Test-Path "$smokeDir/runtime/onnxruntime.dll")) { throw 'Installed runtime missing' }
 $p = Start-Process "$smokeDir/TTS-Rust.exe" -ArgumentList '--self-test' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw 'Installed self-test failed' }
-$p = Start-Process "$smokeDir/TTS-Rust.exe" -ArgumentList '--ui-smoke' -PassThru
+$p = Start-Process "$smokeDir/TTS-Rust.exe" -ArgumentList '--headless-smoke' -PassThru
 if (!$p.WaitForExit(30000)) { $p.Kill(); throw 'Installed UI smoke timed out' }
 if ($p.ExitCode -ne 0) { throw 'Installed UI smoke failed' }
 $uninstall = Get-ChildItem $smokeDir -Filter 'unins*.exe' | Select-Object -First 1
 if (!$uninstall) {throw 'Uninstaller missing'}
+Remove-Item "$smokeDir/studio.log", "$smokeDir/studio-session.url" -Force -ErrorAction SilentlyContinue
 $p = Start-Process $uninstall.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
 if ($p.ExitCode -ne 0) {throw 'Uninstall smoke failed'}
 
@@ -137,15 +150,19 @@ if ((Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) -and (Get-M
 $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
 "$sha  TTS-Rust-Studio-Setup-x64.exe" | Set-Content "$dist/SHA256SUMS.txt" -Encoding ascii
 [ordered]@{
-    dashboard_bytes=(Get-Item "$stage/TTS-Rust.exe").Length
+    launcher_bytes=(Get-Item "$stage/TTS-Rust.exe").Length
+    studio_frontend_bytes=(Get-ChildItem 'crates/vieneu-cli/src/server/studio' -File | Measure-Object Length -Sum).Sum
+    installer_limit_bytes=11000000
+    runtime_bundled=$runtimeBundled
+    staged_uncompressed_bytes=(Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum
     installer_bytes=(Get-Item $setup).Length
     engine_bytes=(Get-Item "$stage/vieneu.exe").Length
     ort_version=$ortVersion
     ort_archive_sha256=$digest
     signature=(Get-AuthenticodeSignature $setup).Status.ToString()
     defender=$scan
-    checks=@('Rust unit tests','dashboard self-test','dashboard launch smoke','worker stdio unload','install/uninstall smoke')
+    checks=@('Rust unit tests','launcher self-test','authenticated local browser HTTP smoke','worker stdio unload','install/uninstall smoke')
     weights_included=$false
-    model_inference_test='Not run by default; use optional model smoke workflow'
+    model_inference_test='Pending real CPU synthesis and clone test'
 } | ConvertTo-Json -Depth 4 | Set-Content "$dist/build-report.json" -Encoding utf8
 Write-Host "Installer complete: $setup"

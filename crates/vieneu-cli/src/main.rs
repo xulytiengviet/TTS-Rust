@@ -27,6 +27,7 @@ CÁCH DÙNG:
   vieneu <lệnh> [tuỳ chọn]
 
 CÁC LỆNH:
+  studio     Mở dashboard nội bộ (localhost; launcher Windows tự mở trình duyệt)
   serve      Khởi chạy HTTP API Server chuẩn OpenAI (/v1/audio/speech, streaming, voice clone)
   download   Tải model từ HuggingFace + sea_g2p.bin + ONNX Runtime tương thích HĐH (không cần Python)
   info       Kiểm tra đường dẫn home, ONNX Runtime CUDA GPU và trạng thái model
@@ -1008,6 +1009,23 @@ fn cmd_serve(args: &[String]) -> Result<(), String> {
     }))
 }
 
+fn cmd_studio(args: &[String]) -> Result<(), String> {
+    let mut home = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--home" => home = Some(PathBuf::from(next_val(args, &mut i, "--home")?)),
+            other => return Err(format!("Tham số studio không hỗ trợ: {other}")),
+        }
+        i += 1;
+    }
+    let home = resolve_home(home.as_deref());
+    let home = std::fs::canonicalize(&home).map_err(|e| format!("Thư mục studio không hợp lệ: {e}"))?;
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()
+        .map_err(|e| e.to_string())?;
+    rt.block_on(server::run_studio(home))
+}
+
 fn cmd_worker(args: &[String]) -> Result<i32, String> {
     let mut common = CommonOpts::default();
     let mut i = 0;
@@ -1113,6 +1131,7 @@ fn main() -> ExitCode {
             println!("vieneu-cli {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
+        "studio" => finish(cmd_studio(rest)),
         "serve" => finish(cmd_serve(rest)),
         "info" => finish(cmd_info(rest)),
         "voices" => finish(cmd_voices(rest)),

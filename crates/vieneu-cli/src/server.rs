@@ -9,6 +9,9 @@
 //!   plus native VieNeu zero-shot Voice Cloning (`/v1/voices/clone`, `/v1/audio/clone`, `DELETE /v1/voices/{id}`)
 //!   and G2P inspection (`/v1/g2p`).
 
+mod studio;
+pub(crate) use studio::run_studio;
+
 use axum::{
     Json, Router,
     body::{Body, Bytes},
@@ -91,6 +94,7 @@ struct ApiState {
     api_key: Option<String>,
     meta: Arc<ServerMeta>,
     tx: mpsc::Sender<EngineCmd>,
+    studio: Option<Arc<studio::StudioState>>,
 }
 
 struct SpeechOutput {
@@ -221,7 +225,7 @@ fn ensure_engine_loaded<'a>(
 }
 
 fn spawn_engine_worker(
-    initial_engine: VieNeuEngine,
+    initial_engine: Option<VieNeuEngine>,
     reload_cfg: EngineReloadConfig,
     model_loaded: Arc<AtomicBool>,
 ) -> mpsc::Sender<EngineCmd> {
@@ -233,7 +237,7 @@ fn spawn_engine_worker(
         .spawn(move || {
             let idle_secs = reload_cfg.idle_timeout_secs;
             run_idle_loop(
-                Some(initial_engine),
+                initial_engine,
                 rx,
                 idle_timeout,
                 model_loaded,
@@ -822,6 +826,9 @@ async fn cors_and_auth_middleware(
     req: Request,
     next: Next,
 ) -> Response {
+    if state.studio.is_some() {
+        return studio::secure_request(state, req, next).await;
+    }
     if req.method() == Method::OPTIONS {
         return with_cors_headers(StatusCode::NO_CONTENT.into_response());
     }
@@ -1646,7 +1653,7 @@ async fn handle_g2p(State(state): State<ApiState>, Json(req): Json<G2pRequest>) 
 }
 
 fn build_router(state: ApiState) -> Router {
-    Router::new()
+    let mut router = Router::new()
         .route("/health", get(handle_health))
         .route("/v1/models", get(handle_models))
         .route("/v1/models/unload", post(handle_models_unload))
@@ -1655,8 +1662,11 @@ fn build_router(state: ApiState) -> Router {
         .route("/v1/voices/{id}", get(handle_voice_get).delete(handle_voices_delete))
         .route("/v1/audio/speech", post(handle_audio_speech))
         .route("/v1/audio/clone", post(handle_audio_clone))
-        .route("/v1/g2p", post(handle_g2p))
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .route("/v1/g2p", post(handle_g2p));
+    if state.studio.is_some() {
+        router = router.merge(studio::routes());
+    }
+    router.layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             cors_and_auth_middleware,
@@ -1682,7 +1692,7 @@ pub async fn run_http_server(cfg: ServerConfig) -> Result<(), String> {
         model_loaded: model_loaded.clone(),
     });
     let tx = spawn_engine_worker(
-        engine,
+        Some(engine),
         EngineReloadConfig {
             home: cfg.home.clone(),
             variant: cfg.variant.clone(),
@@ -1697,6 +1707,7 @@ pub async fn run_http_server(cfg: ServerConfig) -> Result<(), String> {
         api_key: cfg.api_key.clone(),
         meta: meta.clone(),
         tx,
+        studio: None,
     };
     let app = build_router(state);
 
@@ -1790,6 +1801,7 @@ mod tests {
                 model_loaded,
             }),
             tx,
+            studio: None,
         }
     }
 

@@ -1,4 +1,4 @@
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 [Setup]
 AppId={{BE75C085-62FF-4C05-90A2-A8FDDEE78035}
 AppName=TTS-Rust Studio
@@ -16,10 +16,10 @@ OutputDir=..\..\dist
 OutputBaseFilename=TTS-Rust-Studio-Setup-x64
 SetupIconFile=..\..\dist\studio.ico
 UninstallDisplayIcon={app}\TTS-Rust.exe
-Compression=lzma2
+Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-AppMutex=Local\TTSRustStudio_0_1
+AppMutex=Local\TTSRustStudioBrowser02
 CloseApplications=yes
 RestartApplications=no
 LicenseFile=..\..\LICENSE

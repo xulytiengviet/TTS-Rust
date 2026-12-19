@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TTS-Rust Studio · Local</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/studio.css"><script defer src="/studio.js"></script></head>
+<body>
+<header class="header"><div class="brand"><img src="/favicon.svg" width="42" height="42" alt=""><div><h1>TTS-Rust Studio</h1><p>VieNeu v3 Turbo · 48 kHz</p></div></div><div class="right"><span id="status" class="pill" role="status">Đang kết nối</span><button id="exit" class="quiet">Thoát ứng dụng</button></div></header>
+<main>
+<section id="setup" class="setup" hidden><div><h2>Chuẩn bị giọng AI</h2><p id="setup-message"></p><progress id="files" max="1" value="0"></progress><p id="file-count" class="muted"></p></div><div><button id="prepare" class="primary">Tải mô hình</button><small>Chỉ tải lần đầu. Model và runtime có thể lớn hơn 1 GB; cần kết nối Internet. Sau đó chạy offline.</small></div></section>
+<div class="workspace">
+<section class="editor panel"><div class="section-head"><h2>Văn bản tiếng Việt</h2><span id="count" class="muted">0 / 6.000</span></div><label class="sr-only" for="text">Nội dung cần đọc</label><textarea id="text" maxlength="6000" spellcheck="false">Xin chào! Đây là TTS-Rust Studio, tổng hợp giọng tiếng Việt ngay trên máy tính của bạn.</textarea><div class="toolbar"><button id="open-txt" class="quiet">Mở TXT</button><input hidden type="file" id="txt-file" accept=".txt,text/plain"><button id="clear" class="quiet">Xóa văn bản</button><div class="spacer"></div><button id="generate" class="primary" disabled>Tạo giọng đọc</button></div></section>
+<aside class="panel settings"><h2>Giọng đọc</h2><label for="voice">Giọng dựng sẵn / giọng cá nhân</label><select id="voice" disabled><option>Đang tải danh mục…</option></select><p id="voice-info" class="muted"></p><label for="temperature">Độ biến thiên <output id="temp-label">0.8</output></label><input id="temperature" type="range" min="0.3" max="1.2" step="0.1" value="0.8">
+<hr><h2>Nhân bản giọng</h2><label for="sample">Giọng mẫu WAV (3,5–5 giây)</label><input type="file" id="sample" accept=".wav,audio/wav"><label for="voice-name">Tên giọng mới</label><input id="voice-name" type="text" maxlength="60" placeholder="Giọng của tôi"><label class="check"><input type="checkbox" id="consent"> Tôi có quyền sử dụng và sự đồng ý của người nói.</label><button id="clone" class="quiet wide" disabled>Lưu giọng nhân bản</button><button id="delete" class="quiet wide" disabled>Xóa giọng cá nhân đã chọn</button></aside>
+</div>
+<section class="panel audio"><div><h2>Âm thanh kết quả</h2><p id="audio-info" class="muted">Chưa có âm thanh</p></div><audio id="player" controls preload="metadata"></audio><div class="toolbar"><button id="stop" class="quiet" disabled>Dừng nghe</button><button id="save" class="primary" disabled>Lưu WAV</button></div></section>
+<div id="message" role="status" aria-live="polite" class="message">Đang kết nối lõi Rust…</div>
+</main><footer>CPU · Xử lý nội bộ trên 127.0.0.1 · Không gửi văn bản hoặc giọng mẫu lên máy chủ bên ngoài.</footer>
+</body></html>

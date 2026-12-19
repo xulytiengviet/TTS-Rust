@@ -1,13 +1,14 @@
 # VieNeu-TTS-Rust
 
-## TTS-Rust Studio — ứng dụng Windows
+## TTS-Rust Studio Local 0.2.0 — Windows dưới 11 MB
 
-**Dashboard tiếng Việt** trên Windows 10/11 x64: nhập văn bản, chọn 25 giọng, tạo/nhân bản giọng, nghe và lưu WAV 48 kHz. Cài bằng một EXE, mở bằng shortcut desktop. Trọng số Base và codec tải một lần ở lần dùng đầu tiên, sau đó xử lý offline. Không cần Python, FFmpeg, Electron hay API key.
+**Một icon, mở trình duyệt có sẵn, suy luận AI trên PC.** Dashboard tiếng Việt tích hợp trong máy chủ Rust localhost: 25 giọng, tạo giọng, nhân bản WAV, nghe và lưu WAV 48 kHz. Không Electron, Python, WebView2 đóng gói hay cloud TTS.
 
-- [Hướng dẫn cài đặt, giới hạn và nghiệm thu](desktop/windows/README.md)
-- [Bản cài Windows Desktop Preview](https://github.com/xulytiengviet/TTS-Rust/releases) · [Windows Desktop CI](https://github.com/xulytiengviet/TTS-Rust/actions/workflows/windows-desktop.yml)
+- **Giới hạn bộ cài:** dưới 11.000.000 byte. Tự chọn Full (có ONNX CPU) nếu vừa ngưỡng, nếu không dùng Lite (ONNX tải một lần cùng model). CI chặn nếu vượt ngưỡng.
+- **Lần đầu:** tải trọng số Base và codec chính thức, sau đó chạy offline. Dung lượng model, runtime sau tải, dung lượng đã giải nén và RAM không nằm trong giới hạn bộ cài 11 MB.
+- [Tải bộ cài Windows Preview](https://github.com/xulytiengviet/TTS-Rust/releases) · [Hướng dẫn Studio](desktop/windows/README.md) · [Kiểm tra Windows CI](https://github.com/xulytiengviet/TTS-Rust/actions/workflows/windows-desktop.yml).
 
-Bản chưa có chữ ký Authenticode tin cậy có thể bị SmartScreen cảnh báo. Xem `build-report.json` và `SHA256SUMS.txt` của từng bản, không tắt phần mềm bảo mật.
+Xem build-report.json để biết số byte thực tế, runtime đóng gói hay tải lần đầu, kết quả tạo/clone giọng, chữ ký và kiểm tra bảo mật. Bản chưa ký có thể bị SmartScreen cảnh báo; không tắt phần mềm bảo mật.
 
 ---
 
